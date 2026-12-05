@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ba-main-m-py05-r2-config
+  namespace: deployflow-test
+  labels:
+    app.kubernetes.io/name: ba-main-m-py05-r2
+    app.kubernetes.io/managed-by: deployflow
+    app.kubernetes.io/instance: 3f00c59a-c517-4653-aa34-07cc5aa506c4
+data:
+  PORT: '8205'
+  HOST: 0.0.0.0
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUNBUFFERED: '1'
+  QUEUE_NAMESPACE: q-3f00c59ac5174653aa3407cc5aa506c4
