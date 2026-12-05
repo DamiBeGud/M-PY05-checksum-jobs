@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ba-main-m-py05-r2
+  namespace: deployflow-test
+  labels: &id001
+    app.kubernetes.io/name: ba-main-m-py05-r2
+    app.kubernetes.io/managed-by: deployflow
+    app.kubernetes.io/instance: 3f00c59a-c517-4653-aa34-07cc5aa506c4
+spec:
+  replicas: 1
+  selector:
+    matchLabels: *id001
+  template:
+    metadata:
+      labels: *id001
+      annotations:
+        deployflow.io/config-sha256: 7983e22092a4147093d4324eeb5ca59a250bfa977b6d0424be518d57350d138e
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+      containers:
+      - name: ba-main-m-py05-r2
+        image: ghcr.io/damibegud/m-py05-checksum-jobs:9938bbf748987ef8362ee305d10f4ab35327b37e
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8205
+          name: http
+        envFrom:
+        - configMapRef:
+            name: ba-main-m-py05-r2-config
+        env:
+        - name: CELERY_BROKER_URL
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-py05-r2-redis
+              key: CELERY_BROKER_URL
+        - name: CELERY_RESULT_BACKEND
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-py05-r2-redis
+              key: CELERY_RESULT_BACKEND
+        - name: API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-py05-r2-api
+              key: API_TOKEN
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: http
+      - name: queue-worker
+        image: ghcr.io/damibegud/m-py05-checksum-jobs:9938bbf748987ef8362ee305d10f4ab35327b37e
+        imagePullPolicy: IfNotPresent
+        command:
+        - celery
+        - -A
+        - checksum_jobs.worker:celery
+        - worker
+        - --loglevel=warning
+        - --concurrency=1
+        envFrom:
+        - configMapRef:
+            name: ba-main-m-py05-r2-config
+        volumeMounts:
+        - name: runtime-tmp
+          mountPath: /tmp
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        env:
+        - name: CELERY_BROKER_URL
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-py05-r2-redis
+              key: CELERY_BROKER_URL
+        - name: CELERY_RESULT_BACKEND
+          valueFrom:
+            secretKeyRef:
+              name: ba-main-m-py05-r2-redis
+              key: CELERY_RESULT_BACKEND
+      volumes:
+      - name: runtime-tmp
+        emptyDir:
+          sizeLimit: 64Mi
+  strategy:
+    type: Recreate
